@@ -1,0 +1,367 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+
+enum PatientStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DoctorStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AppointmentType {
+  NORMAL
+  SPECIAL
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum PrescriptionStatus {
+  ACTIVE
+  COMPLETED
+}
+
+enum MedicineStockStatus {
+  AVAILABLE
+  LOW_STOCK
+  OUT_OF_STOCK
+}
+
+enum DoseStatus {
+  PENDING
+  TAKEN
+  SKIPPED
+}
+
+enum ReportStatus {
+  AVAILABLE
+  PROCESSING
+  VERIFIED
+  UPLOADED
+}
+
+enum DeliveryType {
+  MEDICINE
+  REPORT
+}
+
+enum DeliveryStatus {
+  REQUESTED
+  APPROVED
+  PREPARING
+  VERIFIED
+  OUT_FOR_DELIVERY
+  DISPATCHED
+  DELIVERED
+}
+
+enum RefillStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  FULFILLED
+}
+
+model User {
+  id           String   @id
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  createdAt    DateTime @default(now())
+  profilePhotoKey      String?
+  profilePhotoMimeType String?
+
+  patient       Patient?
+  doctor        Doctor?
+  notifications Notification[]
+  auditLogs     AuditLog[]       @relation("AuditActor")
+
+  @@index([role])
+}
+
+model Patient {
+  id                String        @id
+  userId            String        @unique
+  patientNumber     String        @unique
+  dateOfBirth       DateTime      @db.Date
+  gender            String
+  phone             String
+  address           String
+  emergencyContact  Json?
+  registeredAt      DateTime      @db.Date
+  status            PatientStatus
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments      Appointment[]
+  medicalRecords    MedicalRecord[]
+  prescriptions     Prescription[]
+  doseSchedules     DoseSchedule[]
+  reports           Report[]
+  deliveries        Delivery[]
+  refillRequests    RefillRequest[]
+
+  @@index([status])
+}
+
+model Doctor {
+  id             String       @id
+  userId         String       @unique
+  departmentId   String
+  specialization String
+  experience     String
+  education      String
+  about          String
+  availableDays  String[]
+  availableTime  String
+  slots          String[]
+  status         DoctorStatus
+  avatar         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department     Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  availability   DoctorAvailability[]
+  appointments   Appointment[]
+  medicalRecords MedicalRecord[]
+  prescriptions  Prescription[]
+  reports        Report[]
+
+  @@index([departmentId, status])
+}
+
+model Department {
+  id           String        @id
+  name         String
+  slug         String        @unique
+  icon         String
+  description  String
+  doctors      Doctor[]
+  appointments Appointment[]
+}
+
+model DoctorAvailability {
+  id                   String   @id
+  doctorId             String
+  weekday              String
+  startTime            String
+  endTime              String
+  durationMinutes      Int
+  doctor               Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, weekday, startTime])
+  @@index([weekday])
+}
+
+model Appointment {
+  id               String            @id
+  appointmentNumber String           @unique
+  patientId        String
+  doctorId         String
+  departmentId     String
+  date             DateTime          @db.Date
+  time             String
+  timeLabel        String
+  type             AppointmentType
+  status           AppointmentStatus
+  reason           String
+  createdAt        DateTime          @db.Date
+  rejectionReason  String?
+  patient          Patient           @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor           Doctor            @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  department       Department        @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, date])
+  @@index([doctorId, date, time])
+  @@index([status, date])
+}
+
+model MedicalRecord {
+  id          String   @id
+  patientId   String
+  doctorId    String
+  date        DateTime @db.Date
+  department  String
+  items       String[]
+  notes       String
+  followUpDate DateTime? @db.Date
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor      Doctor   @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, date])
+  @@index([doctorId, date])
+}
+
+model Prescription {
+  id               String             @id
+  prescriptionNumber String           @unique
+  patientId        String
+  doctorId         String
+  date             DateTime           @db.Date
+  status           PrescriptionStatus
+  patient          Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor           Doctor             @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  medicines        PrescriptionMedicine[]
+  doseSchedules    DoseSchedule[]
+  refillRequests   RefillRequest[]
+
+  @@index([patientId, date])
+  @@index([doctorId, date])
+}
+
+model PrescriptionMedicine {
+  id               String       @id
+  prescriptionId   String
+  medicineStockId  String?
+  name             String
+  dosage           String
+  frequency        String
+  timing           String
+  duration         String
+  refillEligible   Boolean
+  hospitalIssued   Boolean
+  instructions     String?
+  prescription     Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicineStock    MedicineStock? @relation(fields: [medicineStockId], references: [id], onDelete: SetNull)
+  doseSchedules    DoseSchedule[]
+  refillRequests   RefillRequest[]
+
+  @@index([prescriptionId])
+  @@index([medicineStockId])
+}
+
+model DoseSchedule {
+  id                     String                @id
+  patientId              String
+  prescriptionId         String
+  prescriptionMedicineId String?
+  medicineStockId        String?
+  time                   String
+  timeLabel              String
+  instruction            String
+  status                 DoseStatus
+  scheduleDate           DateTime              @default(now()) @db.Date
+  patient                Patient               @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  prescription           Prescription          @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  prescriptionMedicine   PrescriptionMedicine? @relation(fields: [prescriptionMedicineId], references: [id], onDelete: SetNull)
+  medicineStock          MedicineStock?        @relation(fields: [medicineStockId], references: [id], onDelete: SetNull)
+
+  @@index([patientId, status])
+  @@index([prescriptionId])
+}
+
+model MedicineStock {
+  id                   String             @id
+  name                 String             @unique
+  stock                Int
+  status               MedicineStockStatus
+  prescriptionMedicines PrescriptionMedicine[]
+  doseSchedules        DoseSchedule[]
+
+  @@index([status])
+}
+
+model Report {
+  id          String       @id
+  reportNumber String      @unique
+  patientId   String
+  doctorId    String
+  type        String
+  date        DateTime     @db.Date
+  status      ReportStatus
+  summary     String
+  fileName    String?
+  fileStorageKey String?
+  fileMimeType String?
+  fileSize    Int?
+  patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor      Doctor       @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  delivery    Delivery?
+
+  @@index([patientId, date])
+  @@index([doctorId, date])
+  @@index([status, date])
+}
+
+model Delivery {
+  id            String       @id
+  deliveryNumber String      @unique
+  patientId     String
+  type          DeliveryType
+  item          String
+  address       String
+  status        DeliveryStatus
+  date          DateTime     @db.Date
+  steps         String[]
+  refillRequestId String? @unique
+  reportId      String? @unique
+  patient       Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  refillRequest RefillRequest? @relation(fields: [refillRequestId], references: [id], onDelete: SetNull)
+  report        Report?      @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  @@index([patientId, date])
+  @@index([status, date])
+}
+
+model RefillRequest {
+  id                     String                  @id
+  patientId              String
+  prescriptionId         String
+  prescriptionMedicineId String
+  status                 RefillStatus
+  requestedAt            DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+  rejectionReason        String?
+  patient                Patient                 @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  prescription           Prescription            @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+  prescriptionMedicine   PrescriptionMedicine    @relation(fields: [prescriptionMedicineId], references: [id], onDelete: Restrict)
+  delivery               Delivery?
+
+  @@index([patientId, status, requestedAt])
+  @@index([prescriptionId])
+}
+
+model Notification {
+  id        String   @id
+  userId    String
+  title     String
+  message   String
+  type      String
+  read      Boolean  @default(false)
+  createdAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}
+
+model AuditLog {
+  id         String   @id
+  actorId    String?
+  actorName  String
+  role       UserRole
+  action     String
+  resource   String
+  createdAt  DateTime
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+}

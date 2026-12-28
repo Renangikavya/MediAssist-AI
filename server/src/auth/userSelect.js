@@ -1,0 +1,25 @@
+export const userProfileSelect = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  profilePhotoKey: true,
+  patient: true,
+  doctor: {
+    select: {
+      id: true,
+      departmentId: true,
+      specialization: true,
+      experience: true,
+      education: true,
+      about: true,
+      availableDays: true,
+      availableTime: true,
+      slots: true,
+      status: true,
+      avatar: true,
+      user: { select: { profilePhotoKey: true } },
+      department: { select: { name: true } },
+    },
+  },
+};
