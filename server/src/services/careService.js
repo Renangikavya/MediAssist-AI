@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../lib/prisma.js';
 import { dateInKolkata, dateKeyInKolkata } from '../utils/date.js';
+import { buildDoseSchedules } from './doseSchedules.js';
 import {
   nextDeliveryStatus,
   nextDoseStatus,
@@ -197,6 +198,19 @@ export async function listPrescriptions(user) {
 
 export async function listDoseSchedules(user) {
   if (user.role !== 'PATIENT' || !user.patient) throw httpError(403, 'Patient profile required');
+  const activePrescriptions = await prisma.prescription.findMany({
+    where: { patientId: user.patient.id, status: 'ACTIVE' },
+    include: { medicines: true },
+  });
+  const generatedSchedules = activePrescriptions.flatMap((prescription) => buildDoseSchedules({
+    prescriptionId: prescription.id,
+    patientId: prescription.patientId,
+    prescriptionDate: prescription.date,
+    medicines: prescription.medicines,
+  }));
+  if (generatedSchedules.length) {
+    await prisma.doseSchedule.createMany({ data: generatedSchedules, skipDuplicates: true });
+  }
   const schedules = await prisma.doseSchedule.findMany({
     where: { patientId: user.patient.id, scheduleDate: todayDate() },
     include: {
@@ -301,6 +315,13 @@ export async function createPrescription({ user, patientId, input }) {
       },
       include: prescriptionInclude,
     });
+    const doseSchedules = buildDoseSchedules({
+      prescriptionId: created.id,
+      patientId: created.patientId,
+      prescriptionDate: created.date,
+      medicines: created.medicines,
+    });
+    if (doseSchedules.length) await tx.doseSchedule.createMany({ data: doseSchedules, skipDuplicates: true });
     await notifyUser(
       tx,
       created.patient.userId,

@@ -266,6 +266,7 @@ model DoseSchedule {
 
   @@index([patientId, status])
   @@index([prescriptionId])
+  @@unique([prescriptionMedicineId, scheduleDate, time])
 }
 
 model MedicineStock {

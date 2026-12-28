@@ -1,10 +1,12 @@
 import { Upload } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import Card from '../../components/ui/Card';
 import ProfileAvatar from '../../components/ProfileAvatar';
 
 export default function Profile() {
   const { user, getProfilePhoto, setPatientProfilePhoto } = useAuth();
+  const { showToast } = useToast();
   const profile = user;
   const photoUrl = getProfilePhoto(profile.id);
 

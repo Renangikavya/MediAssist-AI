@@ -3,6 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { dateInKolkata } from '../src/utils/date.js';
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -10,6 +14,8 @@ test('appointment API enforces capacity, transitions, notifications, and ownersh
   process.env.DATABASE_URL = testDatabaseUrl;
   process.env.JWT_SECRET ??= 'integration-test-secret-with-at-least-thirty-two-characters';
   process.env.NODE_ENV = 'test';
+  const uploadDir = await mkdtemp(join(tmpdir(), 'mediassist-test-uploads-'));
+  process.env.UPLOAD_DIR = uploadDir;
 
   const [{ app }, { prisma }, jwtModule, { AUTH_COOKIE_NAME }] = await Promise.all([
     import('../src/app.js'),
@@ -43,6 +49,16 @@ test('appointment API enforces capacity, transitions, notifications, and ownersh
         ...(userId ? { cookie: `${AUTH_COOKIE_NAME}=${signToken(userId, role)}` } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const uploadReport = async (reportId, userId, role) => {
+    const formData = new FormData();
+    formData.append('file', new Blob(['%PDF-1.4\n% Integration test report\n'], { type: 'application/pdf' }), 'test-scan.pdf');
+    const response = await fetch(`${baseUrl}/api/files/reports/${reportId}`, {
+      method: 'POST',
+      headers: { cookie: `${AUTH_COOKIE_NAME}=${signToken(userId, role)}` },
+      body: formData,
     });
     return { status: response.status, body: await response.json() };
   };
@@ -168,7 +184,14 @@ test('appointment API enforces capacity, transitions, notifications, and ownersh
     assert.equal(adminAppointments.status, 200);
     assert(adminAppointments.body.appointments.length >= 10);
 
-    const secondAppointment = normalAppointments[1];
+    const appointmentAt0930 = await call('/api/appointments', {
+      userId: patientRows[13].userId,
+      role: 'PATIENT',
+      method: 'POST',
+      body: { doctorId, date, time: '09:30', appointmentType: 'NORMAL', reason: 'Reschedule capacity test' },
+    });
+    assert.equal(appointmentAt0930.status, 201);
+    const secondAppointment = appointmentAt0930.body.appointment;
     const secondAppointmentOwnerId = patientRows.find((patient) => patient.patientId === secondAppointment.patientId).userId;
     const fullSlotReschedule = await call(`/api/appointments/${secondAppointment.id}/reschedule`, {
       userId: secondAppointmentOwnerId,
@@ -341,6 +364,7 @@ test('appointment API enforces capacity, transitions, notifications, and ownersh
         timeLabel: '08:00 AM',
         instruction: 'After breakfast',
         status: 'PENDING',
+        scheduleDate: dateInKolkata(),
       },
     });
     const doseSchedules = await call('/api/dose-schedules', { userId: patientRows[0].userId, role: 'PATIENT' });
@@ -376,13 +400,10 @@ test('appointment API enforces capacity, transitions, notifications, and ownersh
     });
     assert.equal(invalidReportTransition.status, 409);
 
-    let reportTransition = await call(`/api/admin/reports/${diagnosticReport.body.report.id}/status`, {
-      userId: adminUserId,
-      role: 'ADMIN',
-      method: 'PATCH',
-      body: { status: 'UPLOADED', fileName: 'test-scan.pdf' },
-    });
+    let reportTransition = await uploadReport(diagnosticReport.body.report.id, adminUserId, 'ADMIN');
+    assert.equal(reportTransition.status, 200);
     assert.equal(reportTransition.body.report.status, 'uploaded');
+    assert.equal(reportTransition.body.report.hasFile, true);
     reportTransition = await call(`/api/admin/reports/${diagnosticReport.body.report.id}/status`, {
       userId: adminUserId,
       role: 'ADMIN',
@@ -458,5 +479,6 @@ test('appointment API enforces capacity, transitions, notifications, and ownersh
     await prisma.user.deleteMany({ where: { id: { in: testUserIds } } });
     await prisma.department.deleteMany({ where: { id: departmentId } });
     await prisma.$disconnect();
+    await rm(uploadDir, { recursive: true, force: true });
   }
 });

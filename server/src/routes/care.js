@@ -7,6 +7,7 @@ import {
   completePrescription,
   createMedicalRecord,
   createPrescription,
+  createReport,
   createRefillRequests,
   createReportDelivery,
   getCareSummaryForPatient,

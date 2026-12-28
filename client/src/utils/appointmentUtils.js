@@ -1,4 +1,4 @@
-import { dateKeyInKolkata } from './date';
+import { dateKeyInKolkata } from './date.js';
 
 export const APPOINTMENT_STATUS = {
   PENDING: 'PENDING',
