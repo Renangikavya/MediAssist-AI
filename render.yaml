@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: mediassist-api
+    runtime: node
+    plan: free
+    rootDir: server
+    # Render Free does not support preDeployCommand; run prisma migrate deploy here.
+    # --include=dev ensures the pinned prisma CLI devDependency installs with NODE_ENV=production.
+    # On Starter+ plans, move `npx prisma migrate deploy` to preDeployCommand and attach a Persistent Disk.
+    buildCommand: npm ci --include=dev && npx prisma generate && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Use Supabase's IPv4-compatible Session Pooler URL (port 5432) for Render + Prisma Migrate.
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_TTL_SECONDS
+        value: "604800"
+      # Exact HTTPS Vercel origin(s), comma-separated, no trailing slash (e.g. https://your-app.vercel.app).
+      - key: CORS_ORIGIN
+        sync: false
+      # Browser -> Vercel Edge -> Render Proxy -> Express = 2 trusted proxy hops.
+      - key: TRUST_PROXY
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+      # Ephemeral on Render Free! Set to a mounted Persistent Disk path (e.g. /var/data/private-uploads) on Starter+.
+      - key: UPLOAD_DIR
+        value: private-uploads
+      # Optional: leave blank to fail closed (503) for non-policy AI chat prompts.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_TIMEOUT_MS
+        value: "25000"

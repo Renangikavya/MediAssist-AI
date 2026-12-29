@@ -20,15 +20,18 @@ export async function authenticate(req, res, next) {
 
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
-      select: userProfileSelect,
+      select: { ...userProfileSelect, tokenVersion: true },
     });
 
     if (!user || user.role !== payload.role) return sendUnauthorized(res);
+    const tokenVersion = typeof payload.tv === 'number' ? payload.tv : 0;
+    if (tokenVersion !== user.tokenVersion) return sendUnauthorized(res);
     if (user.patient?.status === 'INACTIVE' || user.doctor?.status === 'INACTIVE') {
       return sendUnauthorized(res);
     }
 
-    req.auth = user;
+    const { tokenVersion: _tokenVersion, ...safeUser } = user;
+    req.auth = safeUser;
     return next();
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError || error instanceof jwt.NotBeforeError) {

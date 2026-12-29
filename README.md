@@ -43,7 +43,69 @@ The client proxies `/api` to `http://localhost:3000` by default. The API livenes
 
 The seed is safe to rerun locally: it upserts fixture records by stable IDs and refreshes appointment, report, care, delivery, notification, and audit dates. Fixture modules under `client/src/data/` are imported only by the seed script; no client pages import those mock records. Seed account passwords are bcrypt-hashed. Never use demo accounts or run the fixture seed in production.
 
-## Production deployment
+## Portfolio demo deployment (Vercel + Render + Supabase Postgres)
+
+Use **fake data only** for the public portfolio demo. Do **not** run `npm run seed` with `NODE_ENV=production` bypassed, and never commit `.env` files or secrets.
+
+### Free-tier limits & costs
+
+| Service | Free tier | Notable limits | First paid tier |
+| --- | --- | --- | --- |
+| **Vercel** (client) | `$0/mo` Hobby (non-commercial) | 100 GB Fast Data Transfer/mo, 1M CDN requests/mo, 1M function invocations/mo, 2,048 routes/deployment, **120 s proxy rewrite timeout** | Pro (usage-based/per seat) |
+| **Render** (API server) | `$0/mo` Free Web Service | 0.1 CPU / 512 MB RAM, 750 instance hrs/mo, **spins down after 15 min idle** (~1 min cold start), **ephemeral disk**, **no Persistent Disk**, **no `preDeployCommand`** | Starter `$7/mo` (always-on) + Persistent Disk `$0.25/GB/mo` |
+| **Supabase** (Postgres) | `$0/mo` Free | Up to 2 active projects, **500 MB database**, 5 GB egress, 1 GB file storage, **pauses after 7 days of inactivity** (manual unpause or periodic keep-alive) | Pro (no pause, optional IPv4 add-on) |
+
+### 1. Database (Supabase Postgres)
+
+- Create a Supabase project and copy the **Supavisor Session Pooler** connection string (**port `5432`**, e.g. `postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres`).
+- Avoid the direct host (`db.<ref>.supabase.co`) on Render Free: it is IPv6-only unless you buy Supabase's IPv4 add-on, whereas Render outbound traffic is IPv4-only.
+- Session Pooler on port `5432` supports both `prisma migrate deploy` (advisory locks) and runtime queries on IPv4.
+
+### 2. API server (Render)
+
+- Deploy using the included [render.yaml](render.yaml) Blueprint (or mirror its settings manually with Root Directory `server`).
+- `buildCommand` runs `npm ci --include=dev && npx prisma generate && npx prisma migrate deploy` because Render Free does not support `preDeployCommand`, and `--include=dev` keeps the pinned Prisma CLI available under `NODE_ENV=production`.
+- When upgrading to Render Starter+, move `npx prisma migrate deploy` to `preDeployCommand`.
+- Required environment variables in Render's dashboard:
+  - `NODE_ENV=production`
+  - `DATABASE_URL` = Supabase Session Pooler URL (`:5432`)
+  - `JWT_SECRET` = auto-generated (32+ chars)
+  - `CORS_ORIGIN` = exact HTTPS Vercel origin, no trailing slash (e.g. `https://your-app.vercel.app`; comma-separated if adding a custom domain)
+  - `TRUST_PROXY=true` and `TRUST_PROXY_HOPS=2` (Browser → Vercel Edge → Render Proxy → Express = 2 hops)
+  - `OPENAI_API_KEY` = optional (leave blank to fail closed with `503` for non-policy AI chat prompts)
+
+### 3. Client & same-origin `/api` proxy (Vercel)
+
+- Import the repo in Vercel with **Root Directory** set to `client`, **Build Command** `npm run build`, **Output Directory** `dist`.
+- Keep `VITE_API_URL` unset (or set to `/api`) so all API calls stay same-origin.
+- Replace `REPLACE_WITH_YOUR_RENDER_SERVICE.onrender.com` in [client/vercel.json](client/vercel.json) with your actual Render API hostname **before** deploying.
+- Because `mediassist_session` is a host-only `HttpOnly; Secure; SameSite=Lax; Path=/api` cookie and `/api/:path*` is proxied through Vercel, login cookies remain first-party/same-origin on the Vercel domain.
+
+### 4. Where uploaded files persist
+
+- [server/src/services/privateFiles.js](server/src/services/privateFiles.js) writes report PDFs/images and profile photos to local disk at `UPLOAD_DIR` (default `private-uploads`).
+- **On Render Free**, local disk is **ephemeral** — files are deleted on every restart, redeploy, or spin-down (while DB rows retain `fileStorageKey` / `profilePhotoKey`, so downloads will return `404` after a reset).
+- **On Render Starter+**, attach a Persistent Disk (e.g. mounted at `/var/data/private-uploads`) and set `UPLOAD_DIR=/var/data/private-uploads` so files survive restarts/deploys (single instance only).
+- For multi-instance hosting or durable uploads on a free tier, migrate the storage adapter to private object storage (such as a private Supabase Storage bucket or S3/R2).
+
+### 5. One-time demo staff bootstrap (safe in production)
+
+Run [server/scripts/bootstrapDemoStaff.js](server/scripts/bootstrapDemoStaff.js) **once** (e.g. from Render Shell or locally against the Supabase `DATABASE_URL`) using strong, distinct passwords supplied via environment variables:
+
+```bash
+cd server
+BOOTSTRAP_ADMIN_EMAIL=admin@mediassist.ai \
+BOOTSTRAP_ADMIN_NAME="Demo Admin" \
+BOOTSTRAP_ADMIN_PASSWORD="<16+ char strong unique password>" \
+BOOTSTRAP_DOCTOR_PASSWORD="<different 16+ char strong unique password>" \
+npm run bootstrap:demo-staff
+```
+
+- Creates only fake departments, the admin account, and fake demo doctor profiles/schedules (no fake patient/clinical data).
+- Enforces strong passwords (16–72 bytes, upper/lower/number/symbol, no common/demo words) and refuses to reuse the admin password for doctors.
+- Never prints passwords, never bypasses `NODE_ENV=production`, and skips any existing account without overwriting its password.
+
+## Production deployment (general)
 
 1. **Provision PostgreSQL.** Create a production database, restrict network access to the API service, enable provider-supported TLS, and configure a `DATABASE_URL` with the production credentials. Take a backup before applying schema changes.
 2. **Configure server secrets and origins.** Set `NODE_ENV=production`, a unique high-entropy `JWT_SECRET`, `DATABASE_URL`, `CORS_ORIGIN` to the exact HTTPS frontend origin(s), and `OPENAI_API_KEY` if chat is enabled. Keep `.env` and provider credentials in the hosting platform’s secret manager, never in the client build or repository. Keep `TRUST_PROXY=false` unless the API is behind a known trusted proxy chain. When enabled, set `TRUST_PROXY_HOPS` to the exact number of trusted hops; the nearest proxy must overwrite forwarded headers.

@@ -84,19 +84,21 @@ enum RefillStatus {
 }
 
 model User {
-  id           String   @id
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         UserRole
-  createdAt    DateTime @default(now())
-  profilePhotoKey      String?
+  id                String   @id
+  name              String
+  email             String   @unique
+  passwordHash      String
+  tokenVersion      Int      @default(0)
+  role              UserRole
+  createdAt         DateTime @default(now())
+  profilePhotoKey   String?
   profilePhotoMimeType String?
+  recoveryCodeHash  String?
 
   patient       Patient?
   doctor        Doctor?
   notifications Notification[]
-  auditLogs     AuditLog[]       @relation("AuditActor")
+  auditLogs     AuditLog[] @relation("AuditActor")
 
   @@index([role])
 }

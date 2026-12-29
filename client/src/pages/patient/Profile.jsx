@@ -1,14 +1,25 @@
-import { Upload } from 'lucide-react';
+import { useState } from 'react';
+import { Upload, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import Card from '../../components/ui/Card';
 import ProfileAvatar from '../../components/ProfileAvatar';
+import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
+import { generateRecoveryCode } from '../../services/authService';
 
 export default function Profile() {
   const { user, getProfilePhoto, setPatientProfilePhoto } = useAuth();
   const { showToast } = useToast();
   const profile = user;
   const photoUrl = getProfilePhoto(profile.id);
+
+  const [showRecoveryCodeModal, setShowRecoveryCodeModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newRecoveryCode, setNewRecoveryCode] = useState('');
+  const [showCode, setShowCode] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handlePhoto = async (e) => {
     const file = e.target.files?.[0];
@@ -25,6 +36,34 @@ export default function Profile() {
       showToast(error.response?.data?.error?.message || 'Unable to update profile photo', 'error');
     }
     e.target.value = '';
+  };
+
+  const handleGenerateRecoveryCode = async (e) => {
+    e.preventDefault();
+    if (!currentPassword) {
+      setError('Enter your current password');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const result = await generateRecoveryCode(currentPassword);
+      setNewRecoveryCode(result.recoveryCode);
+      showToast('New recovery code generated', 'success');
+    } catch (err) {
+      setError(err.message || 'Unable to generate recovery code');
+      showToast(err.message || 'Unable to generate recovery code', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const closeRecoveryCodeModal = () => {
+    setShowRecoveryCodeModal(false);
+    setCurrentPassword('');
+    setNewRecoveryCode('');
+    setShowCode(false);
+    setError('');
   };
 
   return (
@@ -68,7 +107,83 @@ export default function Profile() {
           <p className="mt-2 text-sm text-slate-500">No emergency contact on file.</p>
         )}
       </Card>
+      <Card>
+        <h3 className="font-semibold">Recovery code</h3>
+        <p className="mt-2 text-sm text-slate-600">
+          Use this code to reset your password if you forget it. Store it securely.
+        </p>
+        <Button
+          type="button"
+          onClick={() => setShowRecoveryCodeModal(true)}
+          className="mt-3"
+          variant="secondary"
+        >
+          <RefreshCw className="mr-2 h-4 w-4" />
+          Generate New Recovery Code
+        </Button>
+      </Card>
       <p className="text-sm text-slate-500">To change account details or credentials, contact your hospital administrator.</p>
+
+      {showRecoveryCodeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <Card className="w-full max-w-md">
+            <h3 className="text-lg font-semibold">Generate New Recovery Code</h3>
+            {!newRecoveryCode ? (
+              <>
+                <p className="mt-2 text-sm text-slate-600">
+                  Enter your current password to generate a new recovery code. Your old code will be invalidated.
+                </p>
+                <form onSubmit={handleGenerateRecoveryCode} className="mt-4 space-y-4">
+                  <Input
+                    label="Current Password"
+                    name="currentPassword"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => {
+                      setCurrentPassword(e.target.value);
+                      if (error) setError('');
+                    }}
+                    error={error}
+                    required
+                    autoComplete="current-password"
+                  />
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" onClick={closeRecoveryCodeModal} className="flex-1">
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={loading} className="flex-1">
+                      {loading ? 'Generating...' : 'Generate'}
+                    </Button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-sm text-slate-600">
+                  Your new recovery code is below. Save it securely now—it will only be shown once.
+                </p>
+                <div className="mt-4 rounded-lg border-2 border-amber-200 bg-amber-50 p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="font-mono text-xl font-bold tracking-wider text-slate-900">
+                      {showCode ? newRecoveryCode : '•••••••••••••••••••••••'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowCode(!showCode)}
+                      className="ml-2 rounded-lg p-2 text-slate-600 hover:bg-amber-100"
+                    >
+                      {showCode ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+                <Button type="button" onClick={closeRecoveryCodeModal} className="mt-4 w-full">
+                  I've Saved It
+                </Button>
+              </>
+            )}
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

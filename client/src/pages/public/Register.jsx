@@ -57,6 +57,15 @@ export default function Register() {
           <p className="mt-4 text-sm text-slate-600">
             Use this ID to associate your appointments, prescriptions, medical records, and reports across MediAssist AI.
           </p>
+          <div className="mt-6 rounded-xl border-2 border-amber-200 bg-amber-50 p-4">
+            <p className="text-sm font-semibold text-amber-900">Important: Save your recovery code</p>
+            <p className="mt-2 text-sm text-amber-800">
+              If you forget your password, you will need this recovery code to reset it. It will only be shown once.
+            </p>
+            <div className="mt-3 rounded-lg bg-white p-3">
+              <p className="text-xl font-mono font-bold tracking-wider text-slate-900">{success.recoveryCode}</p>
+            </div>
+          </div>
           <Link to="/login?role=patient" className="mt-6 inline-block">
             <Button>Go to Login</Button>
           </Link>

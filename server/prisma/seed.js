@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import { appointments } from '../../client/src/data/appointments.js';
@@ -19,6 +20,7 @@ const prisma = new PrismaClient();
 const ADMIN_USER_ID = 'admin';
 const SEED_DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'demo123';
 const passwordHashes = new Map();
+const recoveryCodeHashes = new Map();
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function dateKeyInKolkata(date = new Date()) {
@@ -88,6 +90,19 @@ async function passwordHash(password) {
   return passwordHashes.get(password);
 }
 
+function generateRecoveryCode() {
+  const bytes = randomBytes(16);
+  return bytes.toString('base64url').toUpperCase();
+}
+
+async function recoveryCodeHash() {
+  const code = generateRecoveryCode();
+  if (!recoveryCodeHashes.has(code)) {
+    recoveryCodeHashes.set(code, await bcrypt.hash(code, 12));
+  }
+  return { code, hash: recoveryCodeHashes.get(code) };
+}
+
 function findAuditActorId(log) {
   const role = enumValue(log.role);
 
@@ -99,31 +114,39 @@ function findAuditActorId(log) {
 }
 
 async function buildUserSeeds() {
-  const patientUsers = await Promise.all(patients.map(async (patient) => ({
-    id: patient.id,
-    name: patient.name,
-    email: patient.email,
-    passwordHash: await passwordHash(SEED_DEMO_PASSWORD),
-    role: 'PATIENT',
-  })));
+  const patientUsers = await Promise.all(patients.map(async (patient) => {
+    const { hash } = await recoveryCodeHash();
+    return {
+      id: patient.id,
+      name: patient.name,
+      email: patient.email,
+      passwordHash: await passwordHash(SEED_DEMO_PASSWORD),
+      recoveryCodeHash: hash,
+      role: 'PATIENT',
+    };
+  }));
 
   const doctorUsersForSeed = await Promise.all(doctors.map(async (doctor) => {
     const account = doctorUsers.find((candidate) => candidate.doctorId === doctor.id);
+    const { hash } = await recoveryCodeHash();
 
     return {
       id: doctor.id,
       name: doctor.name,
       email: account?.email ?? doctorEmailFromName(doctor.name),
       passwordHash: await passwordHash(SEED_DEMO_PASSWORD),
+      recoveryCodeHash: hash,
       role: 'DOCTOR',
     };
   }));
 
+  const { hash: adminHash } = await recoveryCodeHash();
   const adminUser = {
     id: ADMIN_USER_ID,
     name: 'Admin User',
     email: demoAccounts.admin.email,
     passwordHash: await passwordHash(SEED_DEMO_PASSWORD),
+    recoveryCodeHash: adminHash,
     role: 'ADMIN',
   };
 
@@ -425,6 +448,8 @@ async function seed() {
     console.log(`  ${account.name}: ${account.email}`);
   }
   console.log('Demo password is configured by server/.env (SEED_DEMO_PASSWORD).');
+  console.log('Recovery codes have been generated for all users.');
+  console.log('To view a recovery code, log in and go to Profile > Generate New Recovery Code.');
 }
 
 seed()

@@ -74,13 +74,12 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <Input label="Email / ID" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
           <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-          <button
-            type="button"
-            onClick={() => showToast('Password resets are handled by your hospital administrator. Contact them to restore access.', 'info')}
-            className="text-sm text-primary-700 hover:underline"
+          <Link
+            to="/forgot-password"
+            className="inline-block text-sm text-primary-700 hover:underline"
           >
             Forgot Password?
-          </button>
+          </Link>
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? 'Signing in...' : 'Login'}
           </Button>

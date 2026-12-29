@@ -10,9 +10,11 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed": "node prisma/seed.js",
+    "bootstrap:demo-staff": "node scripts/bootstrapDemoStaff.js",
     "test": "node --test",
     "lint": "eslint .",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate"
   },

@@ -74,6 +74,11 @@ export function AuthProvider({ children }) {
 
   const registerPatient = useCallback((form) => registerRequest(form), []);
 
+  const clearSession = useCallback(() => {
+    authRequestVersion.current += 1;
+    setAuth(null);
+  }, []);
+
   const logout = useCallback(async () => {
     authRequestVersion.current += 1;
     try {
@@ -92,6 +97,7 @@ export function AuthProvider({ children }) {
       loading,
       login,
       logout,
+      clearSession,
       registerPatient,
       isAuthenticated: Boolean(auth?.user),
       getProfilePhoto,
@@ -99,7 +105,7 @@ export function AuthProvider({ children }) {
       setDoctorProfilePhotoAdmin,
       profilePhotos,
     }),
-    [auth, loading, login, logout, registerPatient, profilePhotos, getProfilePhoto, setPatientProfilePhoto, setDoctorProfilePhotoAdmin],
+    [auth, loading, login, logout, clearSession, registerPatient, profilePhotos, getProfilePhoto, setPatientProfilePhoto, setDoctorProfilePhotoAdmin],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
