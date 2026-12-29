@@ -21,13 +21,16 @@ export default function ReportCard({ report, doctorName, onView, onDownload, onD
         <Button variant="secondary" size="sm" onClick={onView} disabled={report.status === 'processing'}>
           <Eye className="h-4 w-4" /> View
         </Button>
-        <Button variant="ghost" size="sm" onClick={onDownload} disabled={report.status !== 'available'}>
+        <Button variant="ghost" size="sm" onClick={onDownload} disabled={report.status !== 'available' || !report.hasFile} title={!report.hasFile ? 'The report file has not been uploaded' : ''}>
           <Download className="h-4 w-4" /> Download
         </Button>
         <Button size="sm" onClick={onDelivery} disabled={report.status !== 'available' || deliveryRequested}>
           <Truck className="h-4 w-4" /> {deliveryRequested ? 'Delivery Requested' : 'Request Physical Delivery'}
         </Button>
       </div>
+      {report.status === 'available' && !report.hasFile && (
+        <p className="mt-2 text-xs text-slate-500">The report file has not been uploaded yet.</p>
+      )}
     </Card>
   );
 }

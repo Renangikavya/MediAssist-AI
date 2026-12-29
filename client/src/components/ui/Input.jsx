@@ -1,5 +1,8 @@
+import { useId } from 'react';
+
 export default function Input({ label, error, className = '', id, ...props }) {
-  const inputId = id || props.name;
+  const generatedId = useId();
+  const inputId = id || props.name || generatedId;
   return (
     <div className="w-full">
       {label && (

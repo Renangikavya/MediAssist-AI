@@ -52,7 +52,7 @@ export async function getRelevantPatientContext(patientId, message) {
       medicines: item.medicines,
     }));
 
-    if (/\b(today|reminder|dose|doses|schedule)\b/i.test(message)) {
+    if (/\b(today|reminders?|doses?|schedules?)\b/i.test(message)) {
       const schedules = await prisma.doseSchedule.findMany({
         where: { patientId, scheduleDate: today },
         select: {

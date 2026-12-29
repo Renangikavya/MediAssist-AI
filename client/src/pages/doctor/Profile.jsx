@@ -2,11 +2,9 @@ import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import Card from '../../components/ui/Card';
 import ProfileAvatar from '../../components/ProfileAvatar';
-import { useToast } from '../../context/ToastContext';
 
 export default function DoctorProfile() {
   const { user, getProfilePhoto } = useAuth();
-  const { showToast } = useToast();
   const doc = user;
   const photoUrl = getProfilePhoto(doc.id);
 
@@ -30,8 +28,8 @@ export default function DoctorProfile() {
         </div>
         <button
           type="button"
+          disabled
           className="mt-3 text-sm font-medium text-slate-400 line-through"
-          onClick={() => showToast('Profile photo can only be updated by hospital admin', 'info')}
         >
           Upload photo (disabled)
         </button>

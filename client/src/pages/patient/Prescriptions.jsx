@@ -4,7 +4,28 @@ import { requestPrescriptionRefill } from '../../services/careService';
 import { downloadTextFile } from '../../utils/downloadText';
 import PrescriptionCard from '../../components/PrescriptionCard';
 import Modal from '../../components/ui/Modal';
+import { formatDate } from '../../utils/formatDate';
 import { useState } from 'react';
+
+function formatPrescription(prescription) {
+  const medicines = prescription.medicines.map((medicine, index) => [
+    `${index + 1}. ${medicine.name}`,
+    `   Dose: ${medicine.dosage}`,
+    `   Frequency: ${medicine.frequency}`,
+    `   Timing: ${medicine.timing}`,
+    `   Duration: ${medicine.duration}`,
+  ].join('\n'));
+
+  return [
+    `Prescription: ${prescription.prescriptionId}`,
+    `Doctor: ${prescription.doctorName}`,
+    `Date: ${formatDate(prescription.date)}`,
+    `Status: ${prescription.status}`,
+    '',
+    'Medicines',
+    ...medicines,
+  ].join('\n');
+}
 
 export default function Prescriptions() {
   const { showToast } = useToast();
@@ -15,7 +36,7 @@ export default function Prescriptions() {
 
   const download = (prescription) => downloadTextFile(
     `${prescription.prescriptionId}.txt`,
-    JSON.stringify(prescription, null, 2),
+    formatPrescription(prescription),
   );
 
   const requestRefill = async (prescription) => {
@@ -65,7 +86,7 @@ export default function Prescriptions() {
       </section>
       <Modal open={!!view} onClose={() => setView(null)} title="Prescription preview" size="lg">
         {view && (
-          <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm">{JSON.stringify(view, null, 2)}</pre>
+          <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm">{formatPrescription(view)}</pre>
         )}
       </Modal>
     </div>

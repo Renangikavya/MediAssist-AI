@@ -8,4 +8,4 @@ export const aiQuickActions = [
   'Can you show my upcoming appointments?',
 ];
 
-export const reportAiExplanation = 'This summary is for general understanding only. Lab values should be reviewed with your treating physician. MediAssist AI does not provide a medical diagnosis.';
+export const reportAiExplanation = 'MediAssist AI does not interpret test results or diagnose conditions. Ask your treating clinician to explain this summary in the context of your health.';

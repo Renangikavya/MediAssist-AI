@@ -1,5 +1,8 @@
+import { useId } from 'react';
+
 export default function Select({ label, options = [], error, className = '', id, ...props }) {
-  const selectId = id || props.name;
+  const generatedId = useId();
+  const selectId = id || props.name || generatedId;
   return (
     <div className="w-full">
       {label && (

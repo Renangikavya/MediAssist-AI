@@ -19,6 +19,17 @@ import { dateKeyInKolkata } from '../../utils/date';
 
 const tabs = ['Overview', 'Medical History', 'Prescriptions', 'Reports'];
 
+function formatPrescriptionPreview(medicines) {
+  return medicines.map((medicine, index) => [
+    `${index + 1}. ${medicine.medicine}`,
+    `   Dose: ${medicine.dosage || 'Not specified'}`,
+    `   Frequency: ${medicine.frequency || 'Not specified'}`,
+    `   Timing: ${medicine.timing || 'Not specified'}`,
+    `   Duration: ${medicine.duration || 'Not specified'}`,
+    ...(medicine.instructions ? [`   Instructions: ${medicine.instructions}`] : []),
+  ].join('\n')).join('\n\n');
+}
+
 export default function PatientDetail() {
   const { patientId } = useParams();
   const { showToast } = useToast();
@@ -251,7 +262,7 @@ export default function PatientDetail() {
       {showRxPreview && (
         <Card className="fixed bottom-4 right-4 z-50 max-w-md shadow-2xl">
           <h4 className="font-semibold">Prescription preview</h4>
-          <pre className="mt-2 max-h-48 overflow-auto text-xs">{JSON.stringify(rxMeds, null, 2)}</pre>
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs">{formatPrescriptionPreview(rxMeds)}</pre>
           <div className="mt-3 flex gap-2">
             <Button size="sm" onClick={savePrescription}>Save</Button>
             <Button size="sm" variant="secondary" onClick={() => setShowRxPreview(false)}>Close</Button>

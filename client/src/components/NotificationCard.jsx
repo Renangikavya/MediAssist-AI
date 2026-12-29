@@ -15,7 +15,7 @@ export default function NotificationCard({ notification, onMarkRead }) {
             <span className="text-xs text-slate-400">{formatDateTime(notification.date)}</span>
           </div>
           <p className="mt-1 text-sm text-slate-600">{notification.message}</p>
-          {!notification.read && (
+          {!notification.read && onMarkRead && (
             <button type="button" onClick={() => onMarkRead?.(notification.id)} className="mt-2 text-sm font-medium text-primary-700 hover:underline">
               Mark as read
             </button>

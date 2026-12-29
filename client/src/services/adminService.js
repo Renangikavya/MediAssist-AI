@@ -5,6 +5,11 @@ export async function fetchAdminPatients() {
   return data.patients;
 }
 
+export async function fetchAdminPatient(patientId) {
+  const { data } = await api.get(`/admin/patients/${encodeURIComponent(patientId)}`);
+  return data.patient;
+}
+
 export async function updateAdminPatientStatus(patientId, status) {
   const { data } = await api.patch(`/admin/patients/${encodeURIComponent(patientId)}/status`, { status: status.toUpperCase() });
   return data.patient;

@@ -59,7 +59,7 @@ export async function downloadReportFile(id, fileName) {
   document.body.append(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export async function uploadProfilePhoto(userId, file) {

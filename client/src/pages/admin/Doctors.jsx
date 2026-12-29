@@ -25,6 +25,7 @@ export default function AdminDoctors() {
   const [departments, setDepartments] = useState([]);
   const [addOpen, setAddOpen] = useState(false);
   const [editDoctor, setEditDoctor] = useState(null);
+  const [selectedDoctor, setSelectedDoctor] = useState(null);
   const [doctorForm, setDoctorForm] = useState(emptyDoctorForm);
   const [editForm, setEditForm] = useState({ departmentId: '', specialization: '' });
   const [search, setSearch] = useState('');
@@ -113,7 +114,7 @@ export default function AdminDoctors() {
       label: 'Actions',
       render: (doctor) => (
         <div className="flex flex-wrap gap-1">
-          <Button size="sm" variant="ghost" onClick={() => showToast(`${doctor.name} · ${doctor.email}`, 'info')}>View</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelectedDoctor(doctor)}>View</Button>
           <Button size="sm" variant="secondary" onClick={() => {
             setEditDoctor(doctor);
             setEditForm({ departmentId: doctor.departmentId, specialization: doctor.specialization });
@@ -174,6 +175,23 @@ export default function AdminDoctors() {
             <Select label="Department" value={editForm.departmentId} onChange={(event) => setEditForm({ ...editForm, departmentId: event.target.value })} options={departments.map((department) => ({ value: department.id, label: department.name }))} />
             <Input label="Specialization" value={editForm.specialization} onChange={(event) => setEditForm({ ...editForm, specialization: event.target.value })} />
             <Button onClick={saveDoctorEdits}>Save</Button>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={!!selectedDoctor} onClose={() => setSelectedDoctor(null)} title={selectedDoctor?.name || 'Doctor details'} size="lg">
+        {selectedDoctor && (
+          <div className="space-y-4 text-sm">
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <div><dt className="text-slate-500">Email</dt><dd className="font-medium">{selectedDoctor.email}</dd></div>
+              <div><dt className="text-slate-500">Status</dt><dd className="font-medium capitalize">{selectedDoctor.status}</dd></div>
+              <div><dt className="text-slate-500">Department</dt><dd className="font-medium">{selectedDoctor.department}</dd></div>
+              <div><dt className="text-slate-500">Specialization</dt><dd className="font-medium">{selectedDoctor.specialization}</dd></div>
+              <div><dt className="text-slate-500">Experience</dt><dd className="font-medium">{selectedDoctor.experience}</dd></div>
+              <div><dt className="text-slate-500">Availability</dt><dd className="font-medium">{selectedDoctor.availableDays?.join(', ') || 'Not provided'} · {selectedDoctor.availableTime || 'Not provided'}</dd></div>
+            </dl>
+            <div><p className="text-slate-500">Education</p><p className="font-medium">{selectedDoctor.education || 'Not provided'}</p></div>
+            <div><p className="text-slate-500">About</p><p className="font-medium">{selectedDoctor.about || 'Not provided'}</p></div>
           </div>
         )}
       </Modal>
